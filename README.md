@@ -1,6 +1,6 @@
 # 3-tier internal portal on AWS with Terraform
 
-> 🚧 **Work in progress.** Phase 1 of 6 (network) is done. See the [roadmap](#roadmap).
+> 🚧 **Work in progress.** Phase 2 of 6 (test server) is done. See the [roadmap](#roadmap).
 
 I'm learning Terraform, and this is my first real project with it. I write the code myself, with an AI assistant reviewing it and fixing my mistakes along the way. The design decisions are mine, and I explain each one in [docs/decisions.md](docs/decisions.md).
 
@@ -43,7 +43,7 @@ The shops connect over their normal internet line (no corporate VPN), and manage
 
 ## Architecture
 
-So far (phase 1):
+So far (phase 2):
 
 - 1 VPC (`10.0.0.0/16`) in `eu-south-2` (Spain), across 2 Availability Zones.
 - 6 subnets, one of each type per AZ:
@@ -55,6 +55,11 @@ So far (phase 1):
 | Private (data) | `10.0.100.0/24` | `10.0.200.0/24` | None |
 
 - 1 Internet Gateway, 2 NAT Gateways (one per AZ) and one route table per AZ for the private subnets.
+
+- 1 test server (phase 2 only): a `t4g.micro` (ARM) with Amazon Linux 2023 in a public subnet. A startup script installs nginx and shows which instance and AZ served the page.
+  - Security group: only HTTP (port 80) in. No SSH, no port 22.
+  - Shell access through AWS Systems Manager Session Manager, using an IAM role. No SSH keys.
+  - In phase 3 it is replaced by servers in the private subnets behind a load balancer.
 
 Diagram: coming in phase 6.
 
@@ -86,7 +91,7 @@ terraform destroy
 
 - [x] 0. Setup: repo, `.gitignore`, AWS credentials, budget alert
 - [x] 1. Network: VPC, subnets, Internet Gateway, NAT, route tables
-- [ ] 2. Test server that shows which instance and AZ is serving the page
+- [x] 2. Test server that shows which instance and AZ is serving the page
 - [ ] 3. Application layer: servers that scale and replace themselves, behind a single entry point
 - [ ] 4. Data layer, secrets and the app
 - [ ] 5. Modules and remote state
