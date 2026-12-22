@@ -26,7 +26,7 @@ resource "aws_instance" "test_ec2" {
     http_endpoint = "enabled"
     http_tokens   = "required"
   }
-
+  iam_instance_profile = aws_iam_instance_profile.ssm_role.name
 
   user_data = file("${path.module}/user_data.sh")
 

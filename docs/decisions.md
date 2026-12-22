@@ -90,52 +90,80 @@ Each entry records a choice between at least two reasonable options, and the req
 **Trade-off:** Recovering from a full regional outage takes hours, not minutes. That's above the 15-minute RTO, which I accept for a very unlikely event.
 ## 6. Operating system: Amazon Linux 2023
 
-**Status:** Proposed
-**Requirement:** R5
+**Status:** Accepted
+**Requirement:** R5 (cost), R6 (no secrets / secure access)
 
 **Context:**
+The web servers need a Linux OS. It has to be cheap, get security updates and work well with the AWS services this project uses (Session Manager, Graviton instances).
 
 **Options considered:**
 - Amazon Linux 2023
-- Ubuntu
-- Red Hat Enterprise Linux
+- Ubuntu Server LTS
+- Red Hat Enterprise Linux (RHEL)
 
 **Decision:**
+Amazon Linux 2023 for all web servers.
 
 **Why:**
+- No license cost. RHEL would add a license fee per instance, and the budget is tight.
+- Built and maintained by AWS: security updates are free, and AWS Support covers it if needed.
+- The SSM Agent comes preinstalled, so Session Manager (decision 8) works without extra setup.
+- There is an ARM (Graviton) version, needed for decision 7.
+- The latest AMI ID is published as a public SSM parameter, so Terraform always gets the current version without hard-coding an AMI ID.
+
+Ubuntu would also work and has more community guides, but AL2023 needs less setup on AWS.
 
 **Trade-off:**
-
+- Support ends on 30 June 2029. Before that date the servers must move to the next Amazon Linux version.
+- Fewer guides and community answers than Ubuntu.
+- Only runs on AWS: if the company ever leaves AWS, the OS changes too.
 ## 7. Instance architecture: ARM (Graviton) vs x86
 
-**Status:** Proposed
-**Requirement:** R5
+**Status:** Accepted
+**Requirement:** R5 (cost)
 
 **Context:**
+EC2 offers two CPU architectures: x86 (Intel/AMD) and ARM (AWS Graviton). The web servers run nginx and a ready-made PHP app on Amazon Linux 2023, and all of it is available for both architectures.
 
 **Options considered:**
 - x86 (t3)
 - ARM / Graviton (t4g)
 
 **Decision:**
+ARM (Graviton) instances, starting with t4g.micro.
 
 **Why:**
+- Everything the servers run (OS, nginx, the app, the SSM Agent) works on ARM, so there is no technical reason to stay on x86.
+- t4g is about 20% cheaper per hour than the same size of t3, with similar performance. AWS designs Graviton chips itself, and that saving shows in the price.
+- Lower cost per server helps stay within the budget, especially during sales peaks when the Auto Scaling group adds more instances.
 
 **Trade-off:**
-
+- Some software is only built for x86. If the company needs one of those tools in the future, it would not run on these servers.
+- Moving back to x86 would be simple: in Terraform it means changing the instance type (t4g → t3) and the AMI parameter (arm64 → x86_64). The user data is a plain Bash script and works the same on both. So this decision is easy to undo.
 ## 8. Server access: Session Manager vs SSH
 
-**Status:** Proposed
-**Requirement:** R3
+**Status:** Accepted
+**Requirement:** R6 (no secrets in code), R3 (servers not exposed)
 
 **Context:**
+Admins need shell access to the web servers to check logs and fix problems. In phase 3 the servers move to private subnets with no public IP.
 
 **Options considered:**
-- SSH (port 22) restricted to my IP
-- AWS Systems Manager Session Manager (no inbound ports)
+- SSH with a key pair (port 22 open)
+- SSH through a bastion host in a public subnet
+- AWS Systems Manager Session Manager
 
 **Decision:**
+Session Manager for all shell access. No SSH keys and no port 22.
 
 **Why:**
+- No inbound port needed: the SSM Agent on the server connects out to AWS, so the security group only allows web traffic.
+- No SSH keys to create, share, rotate or lose. Access is controlled with IAM permissions, the same way as the rest of AWS.
+- Works in private subnets without a bastion host, which saves an extra server and its cost.
+- Each session start is recorded in CloudTrail (who and when). Session output can also be sent to CloudWatch Logs or S3 if needed.
+- Can be used from the AWS console or from the terminal (`aws ssm start-session`).
 
 **Trade-off:**
+- Each instance needs an IAM role with the AmazonSSMManagedInstanceCore policy, attached through an instance profile. I learned this the hard way: the role existed, but the connection failed until the instance profile was attached to the instance.
+- The servers need outbound access to the SSM endpoints (through the NAT Gateway now, or VPC endpoints later).
+- Copying files is less direct than with `scp`.
