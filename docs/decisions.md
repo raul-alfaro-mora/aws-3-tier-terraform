@@ -88,3 +88,54 @@ Each entry records a choice between at least two reasonable options, and the req
 **Why:** A second running copy would roughly double the bill. Copying backups only costs storage, and if Spain goes down I can run the same Terraform in Ireland and restore the database there (R4).
 
 **Trade-off:** Recovering from a full regional outage takes hours, not minutes. That's above the 15-minute RTO, which I accept for a very unlikely event.
+## 6. Operating system: Amazon Linux 2023
+
+**Status:** Proposed
+**Requirement:** R5
+
+**Context:**
+
+**Options considered:**
+- Amazon Linux 2023
+- Ubuntu
+- Red Hat Enterprise Linux
+
+**Decision:**
+
+**Why:**
+
+**Trade-off:**
+
+## 7. Instance architecture: ARM (Graviton) vs x86
+
+**Status:** Proposed
+**Requirement:** R5
+
+**Context:**
+
+**Options considered:**
+- x86 (t3)
+- ARM / Graviton (t4g)
+
+**Decision:**
+
+**Why:**
+
+**Trade-off:**
+
+## 8. Server access: Session Manager vs SSH
+
+**Status:** Proposed
+**Requirement:** R3
+
+**Context:**
+
+**Options considered:**
+- SSH (port 22) restricted to my IP
+- AWS Systems Manager Session Manager (no inbound ports)
+
+**Decision:**
+
+**Why:**
+
+**Trade-off:**
