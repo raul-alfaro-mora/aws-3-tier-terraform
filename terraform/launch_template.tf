@@ -1,4 +1,10 @@
 # Template the Auto Scaling group uses to create each web server
+
+# Latest Amazon Linux 2023 AMI for ARM (Graviton), published by AWS in SSM
+data "aws_ssm_parameter" "al2023_arm" {
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
+}
+
 resource "aws_launch_template" "web" {
   name          = "${var.project_name}-web-template"
   image_id      = data.aws_ssm_parameter.al2023_arm.insecure_value
