@@ -21,7 +21,7 @@ resource "aws_lb_target_group" "alb-tg" {
   vpc_id   = aws_vpc.web.id
 
   health_check {
-    path                = "/"
+    path                = "/health.php"
     matcher             = "200"
     interval            = 30
     timeout             = 5

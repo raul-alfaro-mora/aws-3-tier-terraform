@@ -1,0 +1,83 @@
+#!/bin/bash
+# Runs once, as root, the first time each web server boots
+set -euo pipefail
+
+# Values filled in by Terraform (no passwords here)
+SECRET_ARN="${secret_arn}"
+DB_HOST="${db_host}"
+EFS_ID="${efs_id}"
+REGION="${region}"
+WEB_ROOT=/usr/share/nginx/html
+
+# 1. Install the web server, PHP and the EFS client
+dnf install -y nginx amazon-efs-utils php8.4-fpm php8.4-mysqlnd \
+  php8.4-gd php8.4-intl php8.4-mbstring php8.4-xml php8.4-zip
+
+# 2. Download WordPress
+curl -fsSL https://wordpress.org/latest.tar.gz | tar -xz -C /tmp
+cp -a /tmp/wordpress/. "$WEB_ROOT"/
+
+# 3. Mount the shared disk (EFS) on wp-content: photos, themes and plugins
+echo "$EFS_ID:/ $WEB_ROOT/wp-content efs _netdev,tls 0 0" >> /etc/fstab
+mount "$WEB_ROOT/wp-content"
+# The first server fills it. The others don't overwrite anything (-n)
+cp -rn /tmp/wordpress/wp-content/. "$WEB_ROOT"/wp-content/
+chown -R apache:apache "$WEB_ROOT"
+
+# 4. Read the database password from Secrets Manager
+mkdir -p /etc/wordpress
+aws secretsmanager get-secret-value --region "$REGION" --secret-id "$SECRET_ARN" \
+  --query SecretString --output text > /etc/wordpress/db.json
+chown root:apache /etc/wordpress/db.json
+chmod 640 /etc/wordpress/db.json
+
+# 5. Tell WordPress how to connect
+cat > "$WEB_ROOT"/wp-config.php <<'PHP'
+<?php
+$db = json_decode(file_get_contents('/etc/wordpress/db.json'), true);
+
+define('DB_NAME', 'wordpress');
+define('DB_USER', $db['username']);
+define('DB_PASSWORD', $db['password']);
+define('DB_HOST', '__DB_HOST__');
+define('DB_CHARSET', 'utf8mb4');
+define('DB_COLLATE', '');
+define('MYSQL_CLIENT_FLAGS', MYSQLI_CLIENT_SSL); // Encrypt the connection
+
+// Session keys: must be the same on every server, or users get logged out
+foreach (['AUTH', 'SECURE_AUTH', 'LOGGED_IN', 'NONCE'] as $name) {
+    define($name . '_KEY', hash_hmac('sha256', $name . '_KEY', $db['password']));
+    define($name . '_SALT', hash_hmac('sha256', $name . '_SALT', $db['password']));
+}
+
+// Servers are replaced, not updated by hand
+define('AUTOMATIC_UPDATER_DISABLED', true);
+
+$table_prefix = 'wp_';
+if (!defined('ABSPATH')) {
+    define('ABSPATH', __DIR__ . '/');
+}
+require_once ABSPATH . 'wp-settings.php';
+PHP
+sed -i "s/__DB_HOST__/$DB_HOST/" "$WEB_ROOT"/wp-config.php
+
+# 6. Health check page: tests nginx and PHP, but not the database
+echo '<?php echo "ok";' > "$WEB_ROOT"/health.php
+
+# 7. Allow photos up to 64 MB and show which server answered
+cat > /etc/nginx/conf.d/wordpress.conf <<'NGINX'
+client_max_body_size 64m;
+add_header X-Served-By $hostname;
+NGINX
+cat > /etc/nginx/default.d/wordpress.conf <<'NGINX'
+location / {
+    try_files $uri $uri/ /index.php?$args;
+}
+NGINX
+cat > /etc/php.d/99-wordpress.ini <<'INI'
+upload_max_filesize = 64M
+post_max_size = 64M
+INI
+
+# 8. Start everything last, so the load balancer only sees it when it's ready
+systemctl enable --now php-fpm nginx

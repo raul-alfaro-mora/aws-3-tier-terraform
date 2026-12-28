@@ -42,5 +42,10 @@ resource "aws_launch_template" "web" {
     }
   }
 
-  user_data = filebase64("${path.module}/user_data.sh")
+    user_data = base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
+    secret_arn = aws_db_instance.db.master_user_secret[0].secret_arn
+    db_host    = aws_db_instance.db.address
+    efs_id     = aws_efs_file_system.wp.id
+    region     = var.aws_region
+  }))
 }

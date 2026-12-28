@@ -57,3 +57,48 @@ resource "aws_vpc_security_group_egress_rule" "alb-sg-http" {
   ip_protocol                  = "tcp"
   to_port                      = 80
 }
+
+#------------------
+# db security group
+#------------------
+
+resource "aws_security_group" "db-sg" {
+  name        = "${var.project_name}-db-sg"
+  description = "Allow MySQL only from the web servers"
+  vpc_id      = aws_vpc.web.id
+
+  tags = {
+    Name = "${var.project_name}-db-sg"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "db-sg" {
+  security_group_id            = aws_security_group.db-sg.id
+  referenced_security_group_id = aws_security_group.web-sg.id
+  from_port                    = 3306
+  to_port                      = 3306
+  ip_protocol                  = "tcp"
+}
+
+
+#------------------
+#efs security group
+#------------------
+
+resource "aws_security_group" "efs-sg" {
+  name        = "${var.project_name}-efs-sg"
+  description = "Allow NFS only from the web servers"
+  vpc_id      = aws_vpc.web.id
+
+  tags = {
+    Name = "${var.project_name}-efs-sg"
+  }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "efs-sg" {
+  security_group_id            = aws_security_group.efs-sg.id
+  referenced_security_group_id = aws_security_group.web-sg.id
+  from_port                    = 2049
+  to_port                      = 2049
+  ip_protocol                  = "tcp"
+}

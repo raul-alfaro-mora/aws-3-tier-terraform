@@ -17,19 +17,31 @@ resource "aws_autoscaling_group" "web" {
 
   # Also replace servers when the ALB health check fails
   health_check_type         = "ELB"
-  health_check_grace_period = 300
+  health_check_grace_period = 600
 
   launch_template {
-    id      = aws_launch_template.web.arn
+    id      = aws_launch_template.web.id
     version = aws_launch_template.web.latest_version
   }
 
   # Servers need the NAT route at boot to install nginx
   depends_on = [
     aws_route_table_association.private_1,
-    aws_route_table_association.private_2
+    aws_route_table_association.private_2,
+    aws_efs_mount_target.az_1,
+    aws_efs_mount_target.az_2,
+    aws_iam_role_policy.db_secret
   ]
+    # Replace the servers when the template changes
+  instance_refresh {
+    strategy = "Rolling"
+    preferences {
+      instance_warmup = 300
+    }
+  }
 }
+
+
 
 # Adds or removes servers to keep average CPU around 50%
 resource "aws_autoscaling_policy" "cpu" {
