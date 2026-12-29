@@ -7,7 +7,7 @@ resource "aws_lb" "alb" {
 
 
   tags = {
-    name = "${var.project_name}-alb"
+    Name = "${var.project_name}-alb"
 
 
   }

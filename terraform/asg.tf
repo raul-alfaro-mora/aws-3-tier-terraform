@@ -24,7 +24,8 @@ resource "aws_autoscaling_group" "web" {
     version = aws_launch_template.web.latest_version
   }
 
-  # Servers need the NAT route at boot to install nginx
+  # Servers need the NAT route, the shared disk and the secret at boot  
+
   depends_on = [
     aws_route_table_association.private_1,
     aws_route_table_association.private_2,
@@ -32,7 +33,7 @@ resource "aws_autoscaling_group" "web" {
     aws_efs_mount_target.az_2,
     aws_iam_role_policy.db_secret
   ]
-    # Replace the servers when the template changes
+  # Replace the servers when the template changes
   instance_refresh {
     strategy = "Rolling"
     preferences {

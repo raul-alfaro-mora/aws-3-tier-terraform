@@ -7,7 +7,7 @@ variable "aws_region" {
 variable "project_name" {
   description = "Prefix for resource names and value of the Project tag"
   type        = string
-  default     = "3-tier"
+  default     = "portal"
 }
 
 variable "vpc_cidr" {
