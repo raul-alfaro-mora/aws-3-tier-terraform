@@ -133,21 +133,17 @@ The domain, the backup storage and the data transfer are not included, because t
 
 ### What a real company would pay
 
-The table above uses the smallest servers, because this is a demo. They are enough to test the design, but they have much less power than the large VPS of the scenario. With bigger machines and everything else the same:
+The table above is the demo, with the smallest servers. More powerful ones could cost between $275 and $430 a month, with everything else the same:
 
 | Size | Web servers | Database (main + standby) | $/month |
 |---|---|---|---|
 | This demo | 2 × `t4g.micro` (1 GB) | 2 × `db.t4g.micro` (1 GB) | about 159 |
-| Where I would start | 2 × `t4g.medium` (4 GB) | 2 × `db.t4g.medium` (4 GB) | [about 276](https://calculator.aws/#/estimate?id=5126a61e71948085894f53c654ad93e6981bcabe) |
-| Close to a large VPS | 2 × `t4g.large` (8 GB) | 2 × `db.t4g.large` (8 GB) | about 432 |
+| Medium | 2 × `t4g.medium` (4 GB) | 2 × `db.t4g.medium` (4 GB) | [about 276](https://calculator.aws/#/estimate?id=5126a61e71948085894f53c654ad93e6981bcabe) |
+| Large | 2 × `t4g.large` (8 GB) | 2 × `db.t4g.large` (8 GB) | about 432 |
 
-I haven't tested the bigger sizes. I would start with the middle one, look at CPU and memory for a few weeks, and change the size with real data.
+These are only examples: I haven't tested the bigger sizes, and the right one depends on the company's real load. I would measure CPU and memory for a few weeks and choose with that data.
 
-The normal budget is €400, about $428 (1 euro = $1.07, 18 December 2026). So the middle size fits, and the biggest one is right at the limit, before taxes.
-
-On peak days Auto Scaling adds up to 2 servers. Running both of them 12 hours a day, 26 days a month, adds about $23 with `t4g.medium` or $46 with `t4g.large`. That stays inside the €600 for sales months.
-
-So it costs several times more than the €80 VPS. What the company pays for is a portal that keeps working when a server or a data center fails. The biggest line in the demo is the NAT Gateways, and I explain why I kept two in [decision 4](docs/decisions.md).
+It costs more than the €80 VPS. What the company pays for is a portal that keeps working when a server or a data center fails. The biggest line in the demo is the NAT Gateways, and I explain why I kept two in [decision 4](docs/decisions.md).
 
 ## Known limits
 
