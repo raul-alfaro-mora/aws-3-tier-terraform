@@ -11,6 +11,6 @@ resource "aws_kms_key" "dr" {
 resource "aws_db_instance_automated_backups_replication" "db" {
   region                 = "eu-west-1"
   source_db_instance_arn = aws_db_instance.db.arn
-  kms_key_id             = aws_kms_key.dr.id
+  kms_key_id             = aws_kms_key.dr.arn
   retention_period       = 30
 }

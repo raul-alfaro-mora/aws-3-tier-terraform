@@ -24,12 +24,52 @@ mount "$WEB_ROOT/wp-content"
 cp -rn /tmp/wordpress/wp-content/. "$WEB_ROOT"/wp-content/
 chown -R apache:apache "$WEB_ROOT"
 
-# 4. Read the database password from Secrets Manager
+# 4. Read the database password now, and again every minute (RDS rotates it)
 mkdir -p /etc/wordpress
-aws secretsmanager get-secret-value --region "$REGION" --secret-id "$SECRET_ARN" \
-  --query SecretString --output text > /etc/wordpress/db.json
-chown root:apache /etc/wordpress/db.json
-chmod 640 /etc/wordpress/db.json
+cat > /usr/local/bin/refresh-db-secret <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+FILE=/etc/wordpress/db.json
+
+# Download to a temporary file. If this fails, the current password stays
+TMP=$(mktemp /etc/wordpress/db.XXXXXX)
+trap 'rm -f "$TMP"' EXIT
+aws secretsmanager get-secret-value --region "__REGION__" --secret-id "__SECRET_ARN__" \
+  --query SecretString --output text > "$TMP"
+grep -q '"password"' "$TMP"
+
+# Replace it in one step, and only if it changed
+if ! cmp -s "$TMP" "$FILE"; then
+  chown root:apache "$TMP"
+  chmod 640 "$TMP"
+  mv "$TMP" "$FILE"
+fi
+SCRIPT
+sed -i "s|__REGION__|$REGION|; s|__SECRET_ARN__|$SECRET_ARN|" /usr/local/bin/refresh-db-secret
+chmod 755 /usr/local/bin/refresh-db-secret
+/usr/local/bin/refresh-db-secret
+
+cat > /etc/systemd/system/refresh-db-secret.service <<'UNIT'
+[Unit]
+Description=Read the database password from Secrets Manager
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/refresh-db-secret
+UNIT
+cat > /etc/systemd/system/refresh-db-secret.timer <<'UNIT'
+[Unit]
+Description=Run refresh-db-secret every minute
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now refresh-db-secret.timer
 
 # 5. Tell WordPress how to connect
 cat > "$WEB_ROOT"/wp-config.php <<'PHP'
@@ -48,6 +88,11 @@ define('MYSQL_CLIENT_FLAGS', MYSQLI_CLIENT_SSL); // Encrypt the connection
 foreach (['AUTH', 'SECURE_AUTH', 'LOGGED_IN', 'NONCE'] as $name) {
     define($name . '_KEY', hash_hmac('sha256', $name . '_KEY', $db['password']));
     define($name . '_SALT', hash_hmac('sha256', $name . '_SALT', $db['password']));
+}
+
+// The load balancer handles HTTPS. Without this, WordPress would redirect forever
+if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
+    $_SERVER['HTTPS'] = 'on';
 }
 
 // Servers are replaced, not updated by hand

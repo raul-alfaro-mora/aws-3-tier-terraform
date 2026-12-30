@@ -16,8 +16,8 @@ resource "aws_lb" "alb" {
 
 resource "aws_lb_target_group" "alb-tg" {
   name     = "${var.project_name}-alb-tg"
-  port     = 80
-  protocol = "HTTP"
+  port     = 443
+  protocol = "HTTPS"
   vpc_id   = aws_vpc.web.id
 
   health_check {
@@ -25,7 +25,7 @@ resource "aws_lb_target_group" "alb-tg" {
     matcher             = "200"
     interval            = 30
     timeout             = 5
-    healthy_threshold   = 5
+    healthy_threshold   = 3
     unhealthy_threshold = 2
   }
 
@@ -37,8 +37,13 @@ resource "aws_lb_listener" "alb-listener" {
   protocol          = "HTTP"
 
   default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.alb-tg.arn
+    type = "redirect"
+
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
   }
 }
 
