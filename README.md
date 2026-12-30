@@ -114,7 +114,7 @@ Running 24/7 for a month (730 hours), on-demand prices for `eu-south-2`, Decembe
 | | $/month |
 |---|---|
 | 2 NAT Gateways | 70.08 |
-| Database: RDS `db.t4g.micro` Multi-AZ + 20 GB | 30.63 |
+| Database: 2 × RDS `db.t4g.micro` (main + standby) + 20 GB on each | 30.63 |
 | Load balancer, with 1 LCU on average | 24.24 |
 | 4 public IPv4 addresses | 14.60 |
 | 2 servers `t4g.micro` + disks | 14.84 |
@@ -133,11 +133,11 @@ The domain, the backup storage and the data transfer are not included, because t
 
 The table above uses the smallest servers, because this is a demo. They are enough to test the design, but they have much less power than the large VPS of the scenario. With bigger machines and everything else the same:
 
-| Size | Web servers | Database (Multi-AZ) | $/month |
+| Size | Web servers | Database (main + standby) | $/month |
 |---|---|---|---|
-| This demo | 2 × `t4g.micro` (1 GB) | `db.t4g.micro` (1 GB) | about 159 |
-| Where I would start | 2 × `t4g.medium` (4 GB) | `db.t4g.medium` (4 GB) | [about 276](https://calculator.aws/#/estimate?id=5126a61e71948085894f53c654ad93e6981bcabe) |
-| Close to a large VPS | 2 × `t4g.large` (8 GB) | `db.t4g.large` (8 GB) | about 432 |
+| This demo | 2 × `t4g.micro` (1 GB) | 2 × `db.t4g.micro` (1 GB) | about 159 |
+| Where I would start | 2 × `t4g.medium` (4 GB) | 2 × `db.t4g.medium` (4 GB) | [about 276](https://calculator.aws/#/estimate?id=5126a61e71948085894f53c654ad93e6981bcabe) |
+| Close to a large VPS | 2 × `t4g.large` (8 GB) | 2 × `db.t4g.large` (8 GB) | about 432 |
 
 I haven't tested the bigger sizes. I would start with the middle one, look at CPU and memory for a few weeks, and change the size with real data.
 
