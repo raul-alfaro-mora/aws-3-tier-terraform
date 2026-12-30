@@ -18,7 +18,7 @@ resource "aws_backup_plan" "efs" {
 
   rule {
     rule_name         = "daily"
-    target_vault_name = aws_backup_vault.dr.name
+    target_vault_name = aws_backup_vault.main.name
     schedule          = "cron(0 3 * * ? *)" # UTC
 
     lifecycle {

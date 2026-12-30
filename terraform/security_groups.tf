@@ -15,9 +15,9 @@ resource "aws_vpc_security_group_ingress_rule" "web-sg" {
   security_group_id = aws_security_group.web-sg.id
 
   referenced_security_group_id = aws_security_group.alb-sg.id
-  from_port                    = 443
+  from_port                    = 80
   ip_protocol                  = "tcp"
-  to_port                      = 443
+  to_port                      = 80
 }
 
 resource "aws_vpc_security_group_egress_rule" "web-sg" {
@@ -53,9 +53,9 @@ resource "aws_vpc_security_group_egress_rule" "alb-sg-https" {
   security_group_id = aws_security_group.alb-sg.id
 
   referenced_security_group_id = aws_security_group.web-sg.id
-  from_port                    = 443
+  from_port                    = 80
   ip_protocol                  = "tcp"
-  to_port                      = 443
+  to_port                      = 80
 }
 
 #------------------
@@ -101,4 +101,12 @@ resource "aws_vpc_security_group_ingress_rule" "efs-sg" {
   from_port                    = 2049
   to_port                      = 2049
   ip_protocol                  = "tcp"
+}
+resource "aws_vpc_security_group_ingress_rule" "alb-sg-http" {
+  security_group_id = aws_security_group.alb-sg.id
+
+  cidr_ipv4   = "0.0.0.0/0"
+  from_port   = 80
+  ip_protocol = "tcp"
+  to_port     = 80
 }

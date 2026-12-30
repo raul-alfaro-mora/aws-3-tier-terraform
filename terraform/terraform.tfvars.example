@@ -1,8 +1,9 @@
 # Copy this file to terraform.tfvars and change the values if needed
-project_name         = "3-tier"
+project_name         = "portal"
 vpc_cidr             = "10.0.0.0/16"
 azs                  = ["eu-south-2b", "eu-south-2c"]
 public_subnet_cidrs  = ["10.0.1.0/24", "10.0.2.0/24"]
 private_subnet_cidrs = ["10.0.10.0/24", "10.0.20.0/24"]
 data_subnet_cidrs    = ["10.0.100.0/24", "10.0.200.0/24"]
-portal_domain = "portal.example.com"
+portal_domain        = "portal.example.com"
+alert_email          = "you@example.com"

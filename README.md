@@ -4,7 +4,6 @@ A WordPress portal running on AWS across two data centers: it replaces its own s
 
 I'm learning Terraform, and this is my first real project with it. I write the Terraform myself, with an AI assistant that explains, gives me hints and reviews it. The startup script that installs WordPress was written by the AI. The design decisions are mine, and I explain each one in [docs/decisions.md](docs/decisions.md).
 
-<!-- TODO 30 Dec: diagram -->
 ![Architecture](images/architecture.png)
 
 ## The scenario
@@ -72,6 +71,10 @@ Each security group only accepts traffic from the layer in front of it:
 
 There is no SSH and no port 22. Shell access goes through Session Manager.
 
+### Alerts
+
+If there are fewer than 2 healthy servers for 2 minutes, CloudWatch sends an email through SNS. Another email arrives when both are back ([decision 17](docs/decisions.md)).
+
 ### Backups
 
 | What | In Spain | In Ireland |
@@ -87,12 +90,16 @@ If all of Spain went down, the data would still be in Ireland. Bringing the port
 |---|---|---|
 | Force a database failover to the other AZ | Back in 15–20 seconds, twice, with nothing done by hand | 15 minutes |
 | Upload one photo and request it 10 times | 10 of 10 OK, served by both servers | – |
-| Terminate a web server | TODO 30 Dec | 15 minutes |
-| Load test: does it add servers? | TODO 30 Dec | – |
+| Terminate a web server | 2 failed requests in the first 15 seconds. The new server was ready in about 4 minutes, with nothing done by hand | 15 minutes |
+| Open the portal with HTTPS | Works, with a valid certificate | – |
 
 The database failover, one request every 3 seconds:
 
 ![Database failover test](images/database-failover-test.png)
+
+A web server terminated. On the left, one request every 3 seconds: a `502`, a timeout, and then it works again. On the right, the state of the servers until both are healthy:
+
+![Server failure test](images/server-failure-test.png)
 
 The same photo served by two different servers:
 
@@ -130,7 +137,7 @@ cp backend.hcl.example backend.hcl
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-Write your bucket name in `backend.hcl` and your subdomain in `terraform.tfvars`. The other values work as they are.
+Write your bucket name in `backend.hcl`, and your subdomain and the email for the alerts in `terraform.tfvars`. The other values work as they are.
 
 **3. Deploy:**
 
@@ -142,6 +149,8 @@ terraform apply
 It takes around 15 minutes, mostly because of the database. If it's the first Auto Scaling group in your account, it can fail while AWS creates a role. Run `terraform apply` again.
 
 **4. Finish the WordPress setup.** Open `https://` and your subdomain, and create the admin user right away: until you do, anyone with the address could do it.
+
+AWS also sends you an email to confirm the alerts. Click **Confirm subscription**, or you won't get any.
 
 **5. Destroy everything:**
 
@@ -166,17 +175,37 @@ Running 24/7 for a month (730 hours), on-demand prices for `eu-south-2`, Decembe
 | DNS zone | 0.50 |
 | Encryption key in Ireland | 1.00 |
 | Database password in Secrets Manager | 0.84 |
-| **Total** | **about 158** |
+| 3 CloudWatch alarms | 0.30 |
+| **Total** | **about 159** |
+
+You can check it line by line in the [AWS Pricing Calculator](https://calculator.aws/#/estimate?id=a26aa2bd1db168745ef58f4dc1982752daaa4761). The calculator also shows one "Regional NAT Gateway" at $0, because the form doesn't accept zero. I don't use it.
 
 The domain, the backup storage and the data transfer are not included, because they depend on the domain and the amount of data. Each extra server during a peak adds about $0.01 per hour.
 
-That's well under the €400 budget, but twice what the VPS costs today. The biggest line is the NAT Gateways, and I explain why I kept two in [decision 4](docs/decisions.md).
+### What a real company would pay
+
+The table above uses the smallest servers, because this is a demo. They are enough to test the design, but they have much less power than the large VPS of the scenario. With bigger machines and everything else the same:
+
+| Size | Web servers | Database (Multi-AZ) | $/month |
+|---|---|---|---|
+| This demo | 2 × `t4g.micro` (1 GB) | `db.t4g.micro` (1 GB) | about 159 |
+| Where I would start | 2 × `t4g.medium` (4 GB) | `db.t4g.medium` (4 GB) | [about 276](https://calculator.aws/#/estimate?id=5126a61e71948085894f53c654ad93e6981bcabe) |
+| Close to a large VPS | 2 × `t4g.large` (8 GB) | `db.t4g.large` (8 GB) | about 432 |
+
+I haven't tested the bigger sizes. I would start with the middle one, look at CPU and memory for a few weeks, and change the size with real data.
+
+The normal budget is €400, about $428 (1 euro = $1.07, 18 December 2026). So the middle size fits, and the biggest one is right at the limit, before taxes.
+
+On peak days Auto Scaling adds up to 2 servers. Running both of them 12 hours a day, 26 days a month, adds about $23 with `t4g.medium` or $46 with `t4g.large`. That stays inside the €600 for sales months.
+
+So it costs several times more than the €80 VPS. What the company pays for is a portal that keeps working when a server or a data center fails. The biggest line in the demo is the NAT Gateways, and I explain why I kept two in [decision 4](docs/decisions.md).
 
 ## Known limits
 
-- **I haven't tested a full recovery in Ireland.** The backups are copied there, but I haven't rebuilt the portal from them.
 - **The load balancer talks to the servers over HTTP**, inside the private network. HTTPS ends at the load balancer.
-- **There is no alerting.** If something fails, nobody gets a message.
+- **There is only one alert**, for lost servers. Nobody gets a message if the database runs out of space or a backup fails.
+- **The login page is open to the internet**, with no limit on password attempts. HTTPS protects the traffic, but it doesn't stop someone from guessing passwords.
+- **Uploaded files are copied once a day**, so up to 24 hours of photos can be lost ([decision 16](docs/decisions.md)).
 - **WordPress is not updated from its admin panel.** That would only change one server. New versions arrive when the servers are replaced.
 
 ## Roadmap
@@ -185,8 +214,11 @@ That's well under the €400 budget, but twice what the VPS costs today. The big
 - [x] Terraform state in S3 with locking
 - [x] HTTPS with my own domain
 - [x] Backups of the database and the shared disk, with a copy in Ireland
+- [x] Email alert when a server is lost
 - [ ] Test a full recovery in Ireland
-- [ ] Alerts when something fails
+- [ ] Load test
+- [ ] Protect the login page with AWS WAF, or allow only the shops' IPs
+- [ ] Alerts for the database and the backups
 - [ ] Change the database password on Sunday night, and measure the errors while it changes
 - [ ] Add servers before the known peaks, not only when the CPU goes up
 - [ ] Split the code into reusable modules

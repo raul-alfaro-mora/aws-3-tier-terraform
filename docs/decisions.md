@@ -340,4 +340,30 @@ Session Manager for all shell access. No SSH keys and no port 22.
 
 **Why:** It lets me go back to a day before the mistake, and it also covers losing the whole region.
 
-**Trade-off:** I can lose up to 24 hours of uploaded photos. The client asks for 15 minutes, so this doesn't meet the RPO for files, only for the database. I accept it because stock, orders and invoices are in the database.
+**Trade-off:**
+- `terraform destroy` also deletes the copies, because this is a demo I rebuild often. With a real client, the vaults would live in their own folder, so nobody could delete the backups together with the infrastructure.
+- I can lose up to 24 hours of uploaded photos. The client asks for 15 minutes, so this doesn't meet the RPO for files, only for the database. I accept it because stock, orders and invoices are in the database.
+
+## 17. Alerts: one CloudWatch alarm by email
+
+**Status:** Accepted
+**Requirement:** R1
+
+**Context:** The portal replaces a failed server by itself, but nobody finds out. If it kept failing, the company would only notice when the portal was already down.
+
+**Options considered:**
+- No alerts, and check the console by hand
+- An alarm for every service from the first day
+- One alarm for the most important failure: losing a web server
+
+**Decision:** One CloudWatch alarm that fires when there are fewer than 2 healthy servers for 2 minutes in a row, with an email through SNS.
+
+**Why:**
+- With one server left the portal still works, so there is time to act before the shops notice.
+- It waits 2 minutes, so a single failed check doesn't send an email.
+- If the data stops arriving, it counts as a failure too.
+- It costs $0.10 a month.
+
+**Trade-off:**
+- An email can go unread at night. The shops open at 9:30, so I accept it.
+- Nothing warns about the database or the backups yet. It's in the roadmap.

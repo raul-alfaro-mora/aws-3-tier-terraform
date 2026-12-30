@@ -15,9 +15,9 @@ resource "aws_lb" "alb" {
 }
 
 resource "aws_lb_target_group" "alb-tg" {
-  name     = "${var.project_name}-alb-tg"
-  port     = 443
-  protocol = "HTTPS"
+  name     = "${var.project_name}-web-tg"
+  port     = 80
+  protocol = "HTTP"
   vpc_id   = aws_vpc.web.id
 
   health_check {
@@ -27,6 +27,10 @@ resource "aws_lb_target_group" "alb-tg" {
     timeout             = 5
     healthy_threshold   = 3
     unhealthy_threshold = 2
+  }
+
+  lifecycle {
+    create_before_destroy = true
   }
 
 }
