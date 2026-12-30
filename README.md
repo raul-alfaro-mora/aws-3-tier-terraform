@@ -4,6 +4,8 @@ A WordPress portal running on AWS across two data centers: it replaces its own s
 
 I'm learning Terraform, and this is my first real project with it. I write the Terraform myself, with an AI assistant that explains, gives me hints and reviews it. The startup script that installs WordPress and the email alert were written by the AI, and it helped me write these docs. The design decisions are mine, and I explain each one in [docs/decisions.md](docs/decisions.md).
 
+> **Status: first version working, now on pause.** I built it to practice for the AWS Solutions Architect Associate and HashiCorp Terraform Associate exams, with what I knew at the time. It isn't perfect: I know some of what is missing, and it's in the [roadmap](#roadmap). I'll come back to it as I keep learning.
+
 ![Architecture](images/architecture.png)
 
 ## The scenario
